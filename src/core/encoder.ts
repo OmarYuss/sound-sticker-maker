@@ -10,8 +10,8 @@ import {
 } from 'mediabunny';
 
 export const SIZE = 512;
-const FPS = 30;
-const SAMPLE_RATE = 48000;
+export const FPS = 30;
+export const SAMPLE_RATE = 48000;
 const AUDIO = { numberOfChannels: 2, sampleRate: SAMPLE_RATE, quality: new Quality({ bitrate: 128_000 }) };
 const VIDEO = { quality: new Quality({ bitrate: 1_500_000 }) };
 
@@ -38,6 +38,7 @@ export async function setupAac(forceWasm: boolean): Promise<AacEncoder> {
 
 async function trialEncode(options: VideoOptions): Promise<void> {
   const canvas = createCanvas();
+  const ctx = canvas.getContext('2d')!;
   const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
   const source = new CanvasSource(canvas, { codec: 'avc', ...VIDEO, ...options });
   output.addVideoTrack(source, { frameRate: FPS });
@@ -45,7 +46,8 @@ async function trialEncode(options: VideoOptions): Promise<void> {
   const encode = async () => {
     await output.start();
     for (let i = 0; i < 5; i++) {
-      draw(canvas, String(i), i / 5);
+      ctx.fillStyle = i % 2 ? '#fff' : '#000';
+      ctx.fillRect(0, 0, SIZE, SIZE);
       await source.add(i / FPS, 1 / FPS);
     }
     await output.finalize();
@@ -88,62 +90,49 @@ export function createCanvas(): HTMLCanvasElement {
   return canvas;
 }
 
-export function draw(canvas: HTMLCanvasElement, label: string, progress = 0.5): void {
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#14532d';
-  ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.fillStyle = '#facc15';
-  ctx.beginPath();
-  ctx.arc(56 + progress * (SIZE - 112), 420, 40, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 180px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, SIZE / 2, 210);
-}
-
-export function renderNotes(seconds: number): Promise<AudioBuffer> {
-  const ctx = new OfflineAudioContext(2, seconds * SAMPLE_RATE, SAMPLE_RATE);
-  const scale = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
-  for (let i = 0; i < seconds; i++) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = 440 * 2 ** (scale[i % scale.length] / 12);
-    gain.gain.setValueAtTime(0, i);
-    gain.gain.linearRampToValueAtTime(0.7, i + 0.02);
-    gain.gain.linearRampToValueAtTime(0, i + 0.7);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(i);
-    osc.stop(i + 0.75);
-  }
-  return ctx.startRendering();
+export interface FrameSource {
+  canvas: HTMLCanvasElement;
+  paint: (time: number, index: number) => void | Promise<void>;
+  options: VideoOptions;
 }
 
 export async function encodeMp4(
-  audio: AudioBuffer,
-  frame?: { canvas: HTMLCanvasElement; paint: (time: number) => void; options: VideoOptions },
+  duration: number,
+  audio: AudioBuffer | null,
+  frame?: FrameSource,
+  signal?: AbortSignal,
 ): Promise<ArrayBuffer> {
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
-  const audioSource = new AudioBufferSource({ codec: 'aac', ...AUDIO });
-  const videoSource = frame && new CanvasSource(frame.canvas, { codec: 'avc', keyFrameInterval: 1, ...VIDEO, ...frame.options });
+  const audioSource = audio && new AudioBufferSource({ codec: 'aac', ...AUDIO });
+  const videoSource =
+    frame && new CanvasSource(frame.canvas, { codec: 'avc', keyFrameInterval: 1, ...VIDEO, ...frame.options });
   if (videoSource) output.addVideoTrack(videoSource, { frameRate: FPS });
-  output.addAudioTrack(audioSource);
+  if (audioSource) output.addAudioTrack(audioSource);
 
-  await output.start();
-  const addAudio = audioSource.add(audio).then(() => audioSource.close());
+  const addAudio = async () => {
+    if (!audioSource || !audio) return;
+    await audioSource.add(audio);
+    audioSource.close();
+  };
   const addVideo = async () => {
     if (!videoSource || !frame) return;
-    const frames = Math.round(audio.duration * FPS);
+    const frames = Math.max(1, Math.round(duration * FPS));
     for (let i = 0; i < frames; i++) {
-      frame.paint(i / FPS);
+      signal?.throwIfAborted();
+      await frame.paint(i / FPS, i);
       await videoSource.add(i / FPS, 1 / FPS);
     }
     videoSource.close();
   };
-  await Promise.all([addAudio, addVideo()]);
-  await output.finalize();
+  try {
+    await output.start();
+    await Promise.all([addAudio(), addVideo()]);
+    signal?.throwIfAborted();
+    await output.finalize();
+  } catch (error) {
+    void output.cancel().catch(() => {});
+    throw error;
+  }
   return target.buffer!;
 }

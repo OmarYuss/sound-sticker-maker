@@ -1,13 +1,17 @@
 # Sound sticker maker
 
-Browser app for making short sound sticker files. All media is processed on the device.
-
-Current stage: export test page. It creates four files to check on real phones.
+Browser app that turns a short video into a 512x512 MP4 for use as a sound sticker. All media is processed on the device.
 
 ```
 npm install
 npm run dev
+npm test
 npm run build
 ```
 
-Add `?aac=wasm` to the URL to force the WebAssembly AAC encoder.
+- `src/core`: trim, crop, decoding and export
+- `src/app`: interface
+- `src/i18n`: Arabic, Hebrew and English strings
+- `test.html`: export test page for checking new phones (`?aac=wasm` forces the WebAssembly AAC encoder)
+
+Pushing to `main` tests, builds and deploys the site.

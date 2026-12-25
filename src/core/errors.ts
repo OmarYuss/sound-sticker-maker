@@ -1,0 +1,7 @@
+export type ErrorCode = 'tooLarge' | 'unsupported' | 'noVideo' | 'undecodable' | 'noEncoder' | 'exportFailed';
+
+export class MediaError extends Error {
+  constructor(readonly code: ErrorCode, options?: ErrorOptions) {
+    super(code, options);
+  }
+}

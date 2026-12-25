@@ -1,4 +1,5 @@
-import { createCanvas, draw, encodeMp4, findVideoOptions, renderNotes, setupAac } from './media';
+import { createCanvas, encodeMp4, findVideoOptions, setupAac } from '../core/encoder';
+import { draw, renderNotes } from './samples';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const runButton = $<HTMLButtonElement>('run');
@@ -79,7 +80,7 @@ async function run(): Promise<void> {
     const started = performance.now();
 
     status.textContent = 'Creating file A…';
-    const video = await encodeMp4(await renderNotes(5), {
+    const video = await encodeMp4(5, await renderNotes(5), {
       canvas,
       options,
       paint: (time) => draw(canvas, String(Math.floor(time) + 1), time / 5),
@@ -88,7 +89,7 @@ async function run(): Promise<void> {
 
     status.textContent = 'Creating file B…';
     const notes = await renderNotes(10);
-    const still = await encodeMp4(notes, { canvas, options, paint: () => draw(canvas, 'B') });
+    const still = await encodeMp4(10, notes, { canvas, options, paint: () => draw(canvas, 'B') });
     show('B. Still video, 10 seconds', 'Shows whether a still MP4 keeps 10 seconds.', new File([still], 'test-b-still-10s.mp4', { type: 'video/mp4' }));
 
     status.textContent = 'Creating C and D…';
@@ -97,7 +98,7 @@ async function run(): Promise<void> {
       canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG export failed'))), 'image/png'),
     );
     show('C. Picture', 'Use together with D.', new File([png], 'test-c-picture.png', { type: 'image/png' }));
-    const audio = await encodeMp4(notes);
+    const audio = await encodeMp4(10, notes);
     show('D. Audio, 10 seconds', 'Add this to picture C inside the sticker editor.', new File([audio], 'test-d-audio-10s.m4a', { type: 'audio/mp4' }));
 
     log(`Created in ${((performance.now() - started) / 1000).toFixed(1)}s`);
