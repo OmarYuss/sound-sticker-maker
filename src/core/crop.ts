@@ -45,12 +45,13 @@ export function pan(size: Size, crop: Crop, dx: number, dy: number): Crop {
   });
 }
 
-export function zoomTo(size: Size, crop: Crop, zoom: number): Crop {
+/** focus is the point of the square, as fractions, that stays under the fingers. */
+export function zoomTo(size: Size, crop: Crop, zoom: number, focus = { x: 0.5, y: 0.5 }): Crop {
   const next = clamp(zoom, 1, MAX_ZOOM);
   const before = toSquare(size, crop);
   const side = Math.min(size.width, size.height) / next;
-  const shift = (before.side - side) / 2;
-  return fromSquare(size, next, { left: before.left + shift, top: before.top + shift, side });
+  const shrink = before.side - side;
+  return fromSquare(size, next, { left: before.left + shrink * focus.x, top: before.top + shrink * focus.y, side });
 }
 
 export function toPixels(size: Size, crop: Crop) {

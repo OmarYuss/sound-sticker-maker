@@ -15,3 +15,11 @@ npm run build
 - `test.html`: export test page for checking new phones (`?aac=wasm` forces the WebAssembly AAC encoder)
 
 Pushing to `main` tests, builds and deploys the site.
+
+## Status
+
+Paused in December 2026. The editor, text, sound, recording, export and import guide work.
+
+Not done: FAQ, privacy, terms and contact pages, ad slots, consent banner, own domain. The site is set to `noindex`.
+
+Not verified: iPhone, voice recording and text on a real phone, and whether WhatsApp keeps more than 5 seconds of sound for pictures.

@@ -35,3 +35,11 @@ test('pixel crop never leaves an odd sized frame', () => {
   expect(box.left + box.width).toBeLessThanOrEqual(641);
   expect(box.top + box.height).toBeLessThanOrEqual(359);
 });
+
+test('zoom keeps the pinched point in place', () => {
+  const focus = { x: 0.25, y: 0.75 };
+  const before = toSquare(reel, CENTERED);
+  const after = toSquare(reel, zoomTo(reel, CENTERED, 2, focus));
+  expect(after.left + after.side * focus.x).toBeCloseTo(before.left + before.side * focus.x);
+  expect(after.top + after.side * focus.y).toBeCloseTo(before.top + before.side * focus.y);
+});

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CENTERED, MAX_ZOOM, zoomTo } from '../core/crop';
+import { CENTERED } from '../core/crop';
 import { MediaError, type ErrorCode } from '../core/errors';
 import { exportSticker } from '../core/export';
 import type { Visual } from '../core/source';
@@ -11,6 +11,7 @@ import { Slider } from './Slider';
 import { SoundPicker, type CustomSound } from './SoundPicker';
 import { Stage } from './Stage';
 import { TextPanel } from './TextPanel';
+import { VideoEditor } from './VideoEditor';
 import { useObjectUrl } from './useObjectUrl';
 
 interface Props {
@@ -33,6 +34,7 @@ export function Editor({ visual, onClose, onUnplayable }: Props) {
   const [crop, setCrop] = useState(CENTERED);
   const [text, setText] = useState(NO_TEXT);
   const [volume, setVolume] = useState(1);
+  const [editing, setEditing] = useState(true);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
   const [result, setResult] = useState<File | null>(null);
@@ -101,7 +103,24 @@ export function Editor({ visual, onClose, onUnplayable }: Props) {
 
   return (
     <>
-      {url && (
+      {url && editing && (
+        <VideoEditor
+          visual={visual}
+          url={url}
+          trim={trim}
+          crop={crop}
+          volume={volume}
+          muted={!!custom}
+          onDone={(nextTrim, nextCrop) => {
+            if (video) setTrim(nextTrim);
+            setCrop(nextCrop);
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
+          onUnplayable={onUnplayable}
+        />
+      )}
+      {url && !editing && (
         <Stage
           visual={visual}
           url={url}
@@ -113,16 +132,19 @@ export function Editor({ visual, onClose, onUnplayable }: Props) {
           disabled={busy || soundBusy}
           text={text}
           onText={updateText}
-          onCrop={setCrop}
           onUnplayable={onUnplayable}
-        />
+        >
+          <button type="button" className="button" onClick={() => setEditing(true)} disabled={busy || soundBusy}>
+            {t(video ? 'editVideo' : 'editPicture')}
+          </button>
+        </Stage>
       )}
       <fieldset disabled={busy}>
         {!video && <SoundPicker {...picker} />}
-        {(video || custom) && (
+        {!video && custom && (
           <>
             <Slider
-              label={t(video ? 'start' : 'soundStart')}
+              label={t('soundStart')}
               value={trim.start}
               text={t('seconds', trim.start.toFixed(1))}
               min={0}
@@ -144,15 +166,6 @@ export function Editor({ visual, onClose, onUnplayable }: Props) {
           </>
         )}
         {trim.length > MAX_SECONDS && <p className="hint">{t('longNote')}</p>}
-        <Slider
-          label={t('zoom')}
-          value={crop.zoom}
-          text={`${crop.zoom.toFixed(1)}×`}
-          min={1}
-          max={MAX_ZOOM}
-          step={0.1}
-          onChange={(zoom) => setCrop((current) => zoomTo(visual, current, zoom))}
-        />
         <TextPanel text={text} onChange={updateText} />
         {video && <SoundPicker {...picker} />}
         {video && custom && (
