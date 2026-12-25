@@ -1,0 +1,17 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1c1c1c; background: #f6f6f4; }
+main { max-width: 480px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 24px; line-height: 1.2; }
+h2 { font-size: 18px; margin: 0 0 4px; }
+button { min-height: 48px; padding: 0 20px; font: inherit; font-weight: 600; color: #1c1c1c; background: #fff; border: 1px solid #aaa; border-radius: 8px; }
+button:disabled { opacity: 0.5; }
+.primary { width: 100%; color: #fff; background: #14532d; border-color: #14532d; }
+article, section { margin-top: 24px; padding-top: 24px; border-top: 1px solid #d4d4d0; }
+article p { margin: 0 0 12px; }
+video, img { display: block; width: 192px; height: 192px; margin-bottom: 12px; background: #ddd; }
+audio { display: block; width: 100%; margin-bottom: 12px; }
+.actions { display: flex; gap: 12px; }
+.actions button { flex: 1; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.error { color: #a11; }
+.note { margin-top: 24px; font-size: 14px; color: #555; }

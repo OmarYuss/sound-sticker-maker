@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Sound sticker export test</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Sound sticker export test</h1>
+      <p>
+        Creates four test files on this device. Nothing is uploaded. The sound is
+        one note per second, each higher than the last, so you can count how many
+        seconds survive.
+      </p>
+      <button id="run" class="primary">Create test files</button>
+      <p id="status" role="status"></p>
+      <div id="results"></div>
+      <section>
+        <h2>Device report</h2>
+        <pre id="report"></pre>
+        <button id="copy">Copy report</button>
+      </section>
+      <p class="note">Independent test page. Not affiliated with WhatsApp or Meta.</p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
