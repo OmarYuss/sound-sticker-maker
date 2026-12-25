@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MediaError, type ErrorCode } from '../core/errors';
-import { openVideo, type VideoSourceInfo } from '../core/source';
+import { openVisual, type Visual } from '../core/source';
 import { I18n, LANGUAGES, initialLanguage, rememberLanguage, translator } from '../i18n';
 import { Editor } from './Editor';
 import { Upload } from './Upload';
 
 export function App() {
   const [lang, setLang] = useState(initialLanguage);
-  const [source, setSource] = useState<VideoSourceInfo | null>(null);
+  const [visual, setVisual] = useState<Visual | null>(null);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<ErrorCode | null>(null);
   const i18n = useMemo(() => translator(lang), [lang]);
@@ -23,7 +23,7 @@ export function App() {
     setOpening(true);
     setError(null);
     try {
-      setSource(await openVideo(file));
+      setVisual(await openVisual(file));
       window.scrollTo(0, 0);
     } catch (cause) {
       setError(cause instanceof MediaError ? cause.code : 'unsupported');
@@ -53,12 +53,12 @@ export function App() {
         </select>
       </header>
       <main>
-        {source ? (
+        {visual ? (
           <Editor
-            source={source}
-            onClose={() => setSource(null)}
+            visual={visual}
+            onClose={() => setVisual(null)}
             onUnplayable={() => {
-              setSource(null);
+              setVisual(null);
               setError('undecodable');
             }}
           />

@@ -20,8 +20,8 @@ footer { padding-block: 40px 32px; font-size: 14px; color: var(--soft); }
 .primary { color: #fff; background: var(--accent); border-color: var(--accent); }
 .button:disabled, .busy { opacity: 0.65; cursor: default; }
 .pick { min-height: 72px; font-size: 20px; }
-.pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-:focus-visible, .pick:focus-within { outline: 3px solid var(--ink); outline-offset: 3px; }
+.pick input, .pick-sound input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+:focus-visible, .pick:focus-within, .pick-sound:focus-within { outline: 3px solid var(--ink); outline-offset: 3px; }
 .hint { margin: 12px 0; font-size: 15px; color: var(--soft); }
 .notice, .error { margin: 16px 0; padding: 12px 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
 .error { color: #8f1d10; border-color: currentColor; }
@@ -30,8 +30,9 @@ summary { padding-block: 16px; font-weight: 600; cursor: pointer; }
 ul, ol { padding-inline-start: 24px; }
 li { margin-bottom: 8px; }
 .preview { text-align: center; }
-.stage { position: relative; width: 100%; max-width: min(100%, 46svh); aspect-ratio: 1; margin: 0 auto; overflow: hidden; background: #000; border-radius: 20px; touch-action: none; cursor: grab; user-select: none; }
-.stage video { position: absolute; max-width: none; object-fit: fill; pointer-events: none; }
+.stage { position: relative; width: 100%; max-width: min(100%, 46svh); aspect-ratio: 1; margin: 0 auto; overflow: hidden; background: #fff; border-radius: 20px; touch-action: none; cursor: grab; user-select: none; }
+.picture { position: absolute; max-width: none; object-fit: fill; pointer-events: none; }
+.picture canvas { display: block; width: 100%; height: 100%; }
 .marker { position: absolute; inset: auto 0 0; height: 5px; background: var(--accent); transform: scaleX(0); transform-origin: left; }
 fieldset { min-width: 0; margin: 24px 0; padding: 0; border: 0; }
 .field { padding-block: 10px; }
@@ -40,6 +41,11 @@ fieldset { min-width: 0; margin: 24px 0; padding: 0; border: 0; }
 .field-row { display: flex; align-items: center; gap: 8px; }
 input[type="range"] { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent); }
 .nudge { width: 44px; height: 44px; font: inherit; font-size: 22px; line-height: 1; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.sound { margin-block: 16px; padding-block: 16px; border-block: 1px solid var(--line); }
+.sound h2 { font-size: 17px; margin: 0; }
+.sound .hint { margin: 4px 0 12px; overflow-wrap: anywhere; }
+.pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; }
+.plain { margin-top: 12px; background: none; }
 .actions { display: grid; gap: 12px; margin-block: 24px; }
 .result { display: block; width: 100%; max-width: min(100%, 46svh); aspect-ratio: 1; margin: 0 auto; background: #000; border-radius: 20px; }
 section { padding-top: 24px; border-top: 1px solid var(--line); }

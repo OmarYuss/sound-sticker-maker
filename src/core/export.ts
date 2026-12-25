@@ -1,17 +1,21 @@
-import { AudioBufferSink, CanvasSink } from 'mediabunny';
-import type { InputAudioTrack } from 'mediabunny';
+import { CanvasSink } from 'mediabunny';
 import { toPixels, type Crop } from './crop';
-import { FPS, SAMPLE_RATE, SIZE, createCanvas, encodeMp4, findVideoOptions, setupAac } from './encoder';
+import { FPS, SIZE, createCanvas, encodeMp4, findVideoOptions, setupAac } from './encoder';
 import type { VideoOptions } from './encoder';
 import { MediaError } from './errors';
-import type { VideoSourceInfo } from './source';
+import type { Sound } from './sound';
+import type { Visual } from './source';
 import type { Trim } from './trim';
 
 export interface ExportSettings {
   trim: Trim;
   crop: Crop;
   volume: number;
+  sound: Sound | null;
+  soundStart: number;
 }
+
+type Paint = (time: number) => void | Promise<void>;
 
 let encoders: Promise<VideoOptions | null> | undefined;
 
@@ -26,23 +30,61 @@ export function* frameTimes(trim: Trim): Generator<number> {
   for (let i = 0; i < frames; i++) yield trim.start + i / FPS;
 }
 
-async function renderAudio(track: InputAudioTrack, { start, length }: Trim, volume: number): Promise<AudioBuffer> {
-  const ctx = new OfflineAudioContext(2, Math.ceil(length * SAMPLE_RATE), SAMPLE_RATE);
-  const gain = ctx.createGain();
-  gain.gain.value = volume;
-  gain.connect(ctx.destination);
-  for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers(start, start + length)) {
-    const node = ctx.createBufferSource();
-    node.buffer = buffer;
-    node.connect(gain);
-    node.start(Math.max(0, timestamp - start), Math.max(0, start - timestamp));
-  }
-  return ctx.startRendering();
+export function gifCanvas(width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  return {
+    canvas,
+    put: (pixels: Uint8ClampedArray<ArrayBuffer>) => ctx.putImageData(new ImageData(pixels, width, height), 0, 0),
+  };
 }
 
-export async function exportVideo(
-  source: VideoSourceInfo,
-  { trim, crop, volume }: ExportSettings,
+function createPainter(visual: Visual, canvas: HTMLCanvasElement, trim: Trim, crop: Crop) {
+  const ctx = canvas.getContext('2d')!;
+  const box = toPixels(visual, crop);
+  const draw = (source: CanvasImageSource) => {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    ctx.drawImage(source, box.left, box.top, box.width, box.height, 0, 0, SIZE, SIZE);
+  };
+
+  if (visual.kind === 'picture') {
+    draw(visual.canvas);
+    return { paint: (() => {}) as Paint, close: () => {} };
+  }
+  if (visual.kind === 'gif') {
+    const { gif } = visual;
+    const frame = gifCanvas(gif.width, gif.height);
+    let first = true;
+    const paint: Paint = (time) => {
+      if (!gif.seek(time) && !first) return;
+      first = false;
+      frame.put(gif.pixels);
+      draw(frame.canvas);
+    };
+    return { paint, close: () => {} };
+  }
+
+  const sink = new CanvasSink(visual.track, { width: SIZE, height: SIZE, fit: 'fill', crop: box, poolSize: 2 });
+  const frames = sink.canvasesAtTimestamps(frameTimes(trim));
+  let painted = false;
+  const paint: Paint = async () => {
+    const { value, done } = await frames.next();
+    if (value) {
+      ctx.drawImage(value.canvas, 0, 0);
+      painted = true;
+    } else if (done && !painted) {
+      throw new Error('No frames decoded');
+    }
+  };
+  return { paint, close: () => void frames.return() };
+}
+
+export async function exportSticker(
+  visual: Visual,
+  { trim, crop, volume, sound, soundStart }: ExportSettings,
   onProgress: (fraction: number) => void,
   signal: AbortSignal,
 ): Promise<File> {
@@ -50,42 +92,22 @@ export async function exportVideo(
   if (!options) throw new MediaError('noEncoder');
   signal.throwIfAborted();
 
-  const canvas = createCanvas();
-  const ctx = canvas.getContext('2d')!;
-  const sink = new CanvasSink(source.video, {
-    width: SIZE,
-    height: SIZE,
-    fit: 'fill',
-    crop: toPixels(source, crop),
-    poolSize: 2,
-  });
-  const frames = sink.canvasesAtTimestamps(frameTimes(trim));
+  let close = () => {};
   try {
-    const audio = source.audio && volume > 0 ? await renderAudio(source.audio, trim, volume) : null;
-    let painted = false;
-    const buffer = await encodeMp4(
-      trim.length,
-      audio,
-      {
-        canvas,
-        options,
-        paint: async (time) => {
-          const { value } = await frames.next();
-          if (value) {
-            ctx.drawImage(value.canvas, 0, 0);
-            painted = true;
-          }
-          onProgress(time / trim.length);
-        },
-      },
-      signal,
-    );
-    if (!painted) throw new Error('No frames decoded');
+    const canvas = createCanvas();
+    const painter = createPainter(visual, canvas, trim, crop);
+    close = painter.close;
+    const audio = sound && volume > 0 ? await sound.render(soundStart, trim.length, volume) : null;
+    const paint: Paint = async (time) => {
+      await painter.paint(time);
+      onProgress(time / trim.length);
+    };
+    const buffer = await encodeMp4(trim.length, audio, { canvas, options, paint }, signal);
     return new File([buffer], 'sound-sticker.mp4', { type: 'video/mp4' });
-  } catch (error) {
+  } catch (cause) {
     if (signal.aborted) throw signal.reason;
-    throw new MediaError('exportFailed', { cause: error });
+    throw new MediaError('exportFailed', { cause });
   } finally {
-    void frames.return();
+    close();
   }
 }

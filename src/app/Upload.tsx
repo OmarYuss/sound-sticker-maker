@@ -17,7 +17,7 @@ export function Upload({ opening, error, onFile }: Props) {
         {opening ? t('opening') : t('pick')}
         <input
           type="file"
-          accept="video/*,.mp4,.mov,.webm,.mkv"
+          accept="video/*,image/*"
           disabled={opening}
           onChange={(event) => {
             const file = event.target.files?.[0];
