@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource/rubik/800.css';
 import { App } from './App';
 import './app.css';
 

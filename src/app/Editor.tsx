@@ -3,12 +3,14 @@ import { CENTERED, MAX_ZOOM, zoomTo } from '../core/crop';
 import { MediaError, type ErrorCode } from '../core/errors';
 import { exportSticker } from '../core/export';
 import type { Visual } from '../core/source';
+import { NO_TEXT } from '../core/text';
 import { MAX_PICTURE_SECONDS, MAX_SECONDS, MIN_SECONDS, clampTrim, type Trim } from '../core/trim';
 import { useI18n } from '../i18n';
 import { Result } from './Result';
 import { Slider } from './Slider';
 import { SoundPicker, type CustomSound } from './SoundPicker';
 import { Stage } from './Stage';
+import { TextPanel } from './TextPanel';
 import { useObjectUrl } from './useObjectUrl';
 
 interface Props {
@@ -29,6 +31,7 @@ export function Editor({ visual, onClose, onUnplayable }: Props) {
   const duration = video?.duration ?? custom?.sound.duration ?? limit;
   const [trim, setTrim] = useState(() => clampTrim(duration, { start: 0, length: MAX_SECONDS }, limit));
   const [crop, setCrop] = useState(CENTERED);
+  const [text, setText] = useState(NO_TEXT);
   const [volume, setVolume] = useState(1);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
@@ -44,6 +47,7 @@ export function Editor({ visual, onClose, onUnplayable }: Props) {
 
   const updateTrim = (change: Partial<Trim>) =>
     setTrim((current) => clampTrim(duration, { ...current, ...change }, limit));
+  const updateText = (change: Partial<typeof text>) => setText((current) => ({ ...current, ...change }));
   const updateSoundStart = (value: number) => setSoundStart(Math.min(Math.max(0, value), lastSoundStart));
 
   function changeSound(next: CustomSound | null) {
@@ -60,7 +64,7 @@ export function Editor({ visual, onClose, onUnplayable }: Props) {
     try {
       const file = await exportSticker(
         visual,
-        { trim, crop, volume, sound, soundStart: activeSoundStart },
+        { trim, crop, volume, sound, soundStart: activeSoundStart, text },
         (fraction) => setProgress(Math.round(fraction * 100)),
         controller.signal,
       );
@@ -107,6 +111,8 @@ export function Editor({ visual, onClose, onUnplayable }: Props) {
           sound={custom?.sound ?? null}
           soundStart={activeSoundStart}
           disabled={busy || soundBusy}
+          text={text}
+          onText={updateText}
           onCrop={setCrop}
           onUnplayable={onUnplayable}
         />
@@ -147,6 +153,7 @@ export function Editor({ visual, onClose, onUnplayable }: Props) {
           step={0.1}
           onChange={(zoom) => setCrop((current) => zoomTo(visual, current, zoom))}
         />
+        <TextPanel text={text} onChange={updateText} />
         {video && <SoundPicker {...picker} />}
         {video && custom && (
           <Slider

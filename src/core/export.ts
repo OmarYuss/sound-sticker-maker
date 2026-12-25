@@ -5,6 +5,7 @@ import type { VideoOptions } from './encoder';
 import { MediaError } from './errors';
 import type { Sound } from './sound';
 import type { Visual } from './source';
+import { drawText, loadFont, type TextOverlay } from './text';
 import type { Trim } from './trim';
 
 export interface ExportSettings {
@@ -13,6 +14,7 @@ export interface ExportSettings {
   volume: number;
   sound: Sound | null;
   soundStart: number;
+  text: TextOverlay;
 }
 
 type Paint = (time: number) => void | Promise<void>;
@@ -84,7 +86,7 @@ function createPainter(visual: Visual, canvas: HTMLCanvasElement, trim: Trim, cr
 
 export async function exportSticker(
   visual: Visual,
-  { trim, crop, volume, sound, soundStart }: ExportSettings,
+  { trim, crop, volume, sound, soundStart, text }: ExportSettings,
   onProgress: (fraction: number) => void,
   signal: AbortSignal,
 ): Promise<File> {
@@ -95,11 +97,18 @@ export async function exportSticker(
   let close = () => {};
   try {
     const canvas = createCanvas();
-    const painter = createPainter(visual, canvas, trim, crop);
+    const ctx = canvas.getContext('2d')!;
+    const picture = createCanvas();
+    const caption = createCanvas();
+    await loadFont(text.value);
+    drawText(caption, text);
+    const painter = createPainter(visual, picture, trim, crop);
     close = painter.close;
     const audio = sound && volume > 0 ? await sound.render(soundStart, trim.length, volume) : null;
     const paint: Paint = async (time) => {
       await painter.paint(time);
+      ctx.drawImage(picture, 0, 0);
+      ctx.drawImage(caption, 0, 0);
       onProgress(time / trim.length);
     };
     const buffer = await encodeMp4(trim.length, audio, { canvas, options, paint }, signal);

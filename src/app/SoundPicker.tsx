@@ -72,7 +72,7 @@ export function SoundPicker({ custom, status, removeLabel, onChange, onBusy }: P
     });
 
   return (
-    <div className="sound">
+    <div className="panel sound">
       <h2>{t('sound')}</h2>
       <p className="hint" aria-live="polite">
         {state === 'loading' ? t('soundLoading') : custom ? <bdi>{custom.name}</bdi> : status}

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { pan, toSquare, type Crop } from '../core/crop';
+import { SIZE } from '../core/encoder';
 import { gifCanvas } from '../core/export';
 import type { Sound } from '../core/sound';
 import type { Visual } from '../core/source';
+import { drawText, loadFont, type TextLayout, type TextOverlay } from '../core/text';
 import type { Trim } from '../core/trim';
 import { useI18n } from '../i18n';
 import { playBuffer, unlockAudio } from './player';
@@ -16,7 +18,9 @@ interface Props {
   /** Sound played instead of the video's own. */
   sound: Sound | null;
   soundStart: number;
+  text: TextOverlay;
   disabled: boolean;
+  onText: (change: Partial<TextOverlay>) => void;
   onCrop: (crop: Crop) => void;
   onUnplayable: () => void;
 }
@@ -28,12 +32,15 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowDown: [0, 0.02],
 };
 
-export function Stage({ visual, url, trim, crop, volume, sound, soundStart, disabled, onCrop, onUnplayable }: Props) {
+export function Stage(props: Props) {
+  const { visual, url, trim, crop, volume, sound, soundStart, text, disabled, onCrop, onText, onUnplayable } = props;
   const { t } = useI18n();
   const video = useRef<HTMLVideoElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLDivElement>(null);
-  const last = useRef<{ x: number; y: number } | null>(null);
+  const last = useRef<{ x: number; y: number; onText: boolean } | null>(null);
+  const caption = useRef<HTMLCanvasElement>(null);
+  const textBox = useRef<TextLayout | null>(null);
   const showGif = useRef<(time: number) => void>(() => {});
   const voice = useRef<ReturnType<typeof playBuffer>>(null);
   const level = useRef(volume);
@@ -63,6 +70,18 @@ export function Stage({ visual, url, trim, crop, volume, sound, soundStart, disa
       holder?.replaceChildren();
     };
   }, [visual]);
+
+  useEffect(() => {
+    let stale = false;
+    const draw = () => {
+      if (!stale && caption.current) textBox.current = drawText(caption.current, text);
+    };
+    draw();
+    void loadFont(text.value).then(draw);
+    return () => {
+      stale = true;
+    };
+  }, [text]);
 
   useEffect(() => {
     if (video.current) video.current.currentTime = start;
@@ -136,11 +155,26 @@ export function Stage({ visual, url, trim, crop, volume, sound, soundStart, disa
     setPlaying(!playing);
   }
 
+  function grab(event: PointerEvent<HTMLDivElement>) {
+    const area = event.currentTarget.getBoundingClientRect();
+    const box = textBox.current;
+    const x = ((event.clientX - area.left) / area.width) * SIZE;
+    const y = ((event.clientY - area.top) / area.height) * SIZE;
+    const onText = !!box && Math.abs(x - box.x) <= box.width / 2 + 12 && Math.abs(y - box.y) <= box.height / 2 + 12;
+    if (onText) props.onText({ x: box.x / SIZE, y: box.y / SIZE });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    last.current = { x: event.clientX, y: event.clientY, onText };
+  }
+
   function move(event: PointerEvent<HTMLDivElement>) {
     if (!last.current || disabled) return;
     const size = event.currentTarget.clientWidth;
-    onCrop(pan(visual, crop, (event.clientX - last.current.x) / size, (event.clientY - last.current.y) / size));
-    last.current = { x: event.clientX, y: event.clientY };
+    const dx = (event.clientX - last.current.x) / size;
+    const dy = (event.clientY - last.current.y) / size;
+    const inside = (value: number) => Math.min(1, Math.max(0, value));
+    if (last.current.onText) onText({ x: inside(text.x + dx), y: inside(text.y + dy) });
+    else onCrop(pan(visual, crop, dx, dy));
+    last.current = { ...last.current, x: event.clientX, y: event.clientY };
   }
 
   function nudge(event: KeyboardEvent) {
@@ -166,10 +200,7 @@ export function Stage({ visual, url, trim, crop, volume, sound, soundStart, disa
         role="group"
         aria-label={t('frame')}
         onKeyDown={nudge}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          last.current = { x: event.clientX, y: event.clientY };
-        }}
+        onPointerDown={grab}
         onPointerMove={move}
         onPointerUp={() => (last.current = null)}
         onPointerCancel={() => (last.current = null)}
@@ -189,6 +220,7 @@ export function Stage({ visual, url, trim, crop, volume, sound, soundStart, disa
         ) : (
           <div ref={picture} className="picture" style={style} />
         )}
+        <canvas ref={caption} className="caption" width={SIZE} height={SIZE} />
         <div className="marker" ref={marker} />
       </div>
       <p className="hint">{t('frame')}</p>

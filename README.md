@@ -9,7 +9,7 @@ npm test
 npm run build
 ```
 
-- `src/core`: trim, crop, sound, recording, decoding and export
+- `src/core`: trim, crop, text, sound, recording, decoding and export
 - `src/app`: interface
 - `src/i18n`: Arabic, Hebrew and English strings
 - `test.html`: export test page for checking new phones (`?aac=wasm` forces the WebAssembly AAC encoder)
