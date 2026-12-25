@@ -1,4 +1,4 @@
-import { createCanvas, draw, encodeMp4, renderNotes, setupEncoders } from './media';
+import { createCanvas, draw, encodeMp4, findVideoOptions, renderNotes, setupAac } from './media';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const runButton = $<HTMLButtonElement>('run');
@@ -69,9 +69,11 @@ async function run(): Promise<void> {
   try {
     status.textContent = 'Checking encoders…';
     const forceWasm = new URLSearchParams(location.search).get('aac') === 'wasm';
-    const { h264, aac } = await setupEncoders(forceWasm);
-    log(`H.264 encoder: ${h264 ? 'yes' : 'no'}, AAC encoder: ${aac}`);
-    if (!h264) throw new Error('This browser cannot encode H.264 video. Update the browser and try again.');
+    log(`AAC encoder: ${await setupAac(forceWasm)}`);
+    const options = await findVideoOptions(log);
+    if (!options) {
+      throw new Error('H.264 video encoding is not working in this browser. Close it completely, reopen it and try again. If that fails, copy the report below.');
+    }
 
     const canvas = createCanvas();
     const started = performance.now();
@@ -79,13 +81,14 @@ async function run(): Promise<void> {
     status.textContent = 'Creating file A…';
     const video = await encodeMp4(await renderNotes(5), {
       canvas,
+      options,
       paint: (time) => draw(canvas, String(Math.floor(time) + 1), time / 5),
     });
     show('A. Moving video, 5 seconds', 'Main test.', new File([video], 'test-a-video-5s.mp4', { type: 'video/mp4' }));
 
     status.textContent = 'Creating file B…';
     const notes = await renderNotes(10);
-    const still = await encodeMp4(notes, { canvas, paint: () => draw(canvas, 'B') });
+    const still = await encodeMp4(notes, { canvas, options, paint: () => draw(canvas, 'B') });
     show('B. Still video, 10 seconds', 'Shows whether a still MP4 keeps 10 seconds.', new File([still], 'test-b-still-10s.mp4', { type: 'video/mp4' }));
 
     status.textContent = 'Creating C and D…';
